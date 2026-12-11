@@ -1,0 +1,296 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             'email_verified' in request.auth.token &&
+             'email' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'anitahansraj888@gmail.com';
+    }
+
+    function isStaff() {
+      return isAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/staff/$(request.auth.uid)));
+    }
+
+    function isValidProduct(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.size is string && data.size.size() >= 1 && data.size.size() <= 30 &&
+             data.material is string && data.material.size() >= 1 && data.material.size() <= 40 &&
+             data.colorHex is string && data.colorHex.size() == 7 && data.colorHex.matches('^#[0-9a-fA-F]{6}$') &&
+             data.price is number && data.price > 0 && data.price <= 1000000 &&
+             data.stock is int && data.stock >= 0 && data.stock <= 100000 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.styleTag is string && data.styleTag.size() >= 1 && data.styleTag.size() <= 40 &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPricingConfig(data) {
+      return data.resinPrice is number && data.resinPrice >= 0 && data.resinPrice <= 50000 &&
+             data.mattePrice is number && data.mattePrice >= 0 && data.mattePrice <= 50000 &&
+             data.glossyPrice is number && data.glossyPrice >= 0 && data.glossyPrice <= 50000 &&
+             data.sparklePrice is number && data.sparklePrice >= 0 && data.sparklePrice <= 50000 &&
+             data.mdfBoardPrice is number && data.mdfBoardPrice >= 0 && data.mdfBoardPrice <= 50000 &&
+             data.particleBoardPrice is number && data.particleBoardPrice >= 0 && data.particleBoardPrice <= 50000 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCoupon(data) {
+      return data.code is string && data.code.size() >= 2 && data.code.size() <= 24 &&
+             data.description is string && data.description.size() <= 140 &&
+             data.discountType in ['flat', 'percent'] &&
+             data.discountValue is number && data.discountValue > 0 && data.discountValue <= 100000 &&
+             data.applicableSize is string && data.applicableSize.size() >= 1 && data.applicableSize.size() <= 30 &&
+             data.minOrder is number && data.minOrder >= 0 && data.minOrder <= 1000000 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWallet(data, uid) {
+      return data.userId == uid &&
+             data.balance is number && data.balance >= 0 && data.balance <= 10000000 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWalletTransaction(data, uid) {
+      return data.userId == uid &&
+             data.type in ['refund', 'credit', 'debit'] &&
+             data.amount is number && data.amount > 0 && data.amount <= 10000000 &&
+             (!('orderId' in data) || (data.orderId is string && data.orderId.size() <= 128)) &&
+             data.note is string && data.note.size() >= 1 && data.note.size() <= 160 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.customerEmail is string && data.customerEmail.size() <= 120 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 25 &&
+             data.fulfillmentType in ['delivery', 'pickup'] &&
+             data.address is string && data.address.size() >= 2 && data.address.size() <= 300 &&
+             (!('pickupSlot' in data) || (data.pickupSlot is string && data.pickupSlot.size() <= 80)) &&
+             data.paymentMethod in ['upi_qr', 'upi_vpa', 'upi_app', 'cash_delivery', 'cash_pickup', 'wallet'] &&
+             data.paymentStatus in ['pending', 'verification_pending', 'paid'] &&
+             (!('upiVpa' in data) || (data.upiVpa is string && data.upiVpa.size() <= 100)) &&
+             (!('upiTxnRef' in data) || (data.upiTxnRef is string && data.upiTxnRef.size() <= 80)) &&
+             (!('cashCollectedNote' in data) || (data.cashCollectedNote is string && data.cashCollectedNote.size() <= 160)) &&
+             (!('couponCode' in data) || (data.couponCode is string && data.couponCode.size() <= 24)) &&
+             (!('returnReason' in data) || (data.returnReason is string && data.returnReason.size() <= 200)) &&
+             data.paid is bool &&
+             data.stockDeducted is bool &&
+             data.refundedToWallet is bool &&
+             data.status in ['Placed', 'Packed', 'Shipped', 'Delivered', 'Return Requested', 'Returned'] &&
+             data.subtotal is number && data.subtotal > 0 && data.subtotal <= 10000000 &&
+             data.couponDiscount is number && data.couponDiscount >= 0 && data.couponDiscount <= 10000000 &&
+             data.walletUsed is number && data.walletUsed >= 0 && data.walletUsed <= 10000000 &&
+             data.total is number && data.total >= 0 && data.total <= 10000000 &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 20 &&
+             data.items[0] is map &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStaffMember(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.role in ['staff', 'admin'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // Storefront frame catalog (non-PII shared catalog)
+    match /products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(productId) &&
+                       isValidProduct(incoming()) &&
+                       incoming().keys().hasAll(['name', 'size', 'material', 'colorHex', 'price', 'stock', 'description', 'styleTag', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'size', 'material', 'colorHex', 'price', 'stock', 'description', 'styleTag', 'imageUrl', 'createdAt', 'updatedAt']) &&
+                       isStaff();
+
+      allow update: if isSignedIn() &&
+                       isValidId(productId) &&
+                       isValidProduct(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'size', 'material', 'colorHex', 'price', 'stock', 'description', 'styleTag', 'imageUrl', 'updatedAt']) &&
+                       isStaff();
+
+      allow delete: if isSignedIn() && isValidId(productId) && isStaff();
+    }
+
+    // Dynamic lamination & board pricing config
+    match /studio_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isSignedIn();
+
+      allow create, update: if isSignedIn() &&
+                               isValidId(configId) &&
+                               isValidPricingConfig(incoming()) &&
+                               incoming().keys().hasAll(['resinPrice', 'mattePrice', 'glossyPrice', 'sparklePrice', 'mdfBoardPrice', 'particleBoardPrice', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['resinPrice', 'mattePrice', 'glossyPrice', 'sparklePrice', 'mdfBoardPrice', 'particleBoardPrice', 'updatedAt']) &&
+                               isStaff();
+
+      allow delete: if false;
+    }
+
+    // Promotional & size-targeted coupons
+    match /coupons/{couponId} {
+      allow get: if isSignedIn() && isValidId(couponId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(couponId) &&
+                       isValidCoupon(incoming()) &&
+                       incoming().keys().hasAll(['code', 'description', 'discountType', 'discountValue', 'applicableSize', 'minOrder', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['code', 'description', 'discountType', 'discountValue', 'applicableSize', 'minOrder', 'active', 'createdAt', 'updatedAt']) &&
+                       isStaff();
+
+      allow update: if isSignedIn() &&
+                       isValidId(couponId) &&
+                       isValidCoupon(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['code', 'description', 'discountType', 'discountValue', 'applicableSize', 'minOrder', 'active', 'updatedAt']) &&
+                       isStaff();
+
+      allow delete: if isSignedIn() && isValidId(couponId) && isStaff();
+    }
+
+    // Customer store wallets & transaction ledger
+    match /wallets/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isStaff());
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidWallet(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'balance', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'balance', 'updatedAt']) &&
+                       (
+                         (request.auth.uid == userId && incoming().balance == 0) ||
+                         isStaff()
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidWallet(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'updatedAt']) &&
+                       (
+                         isStaff() ||
+                         (request.auth.uid == userId && incoming().balance <= existing().balance)
+                       );
+
+      allow delete: if false;
+
+      match /transactions/{txId} {
+        allow get: if isSignedIn() && isValidId(txId) && (request.auth.uid == userId || isStaff());
+        allow list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+        allow create: if isSignedIn() &&
+                         isValidId(txId) &&
+                         isValidWalletTransaction(incoming(), userId) &&
+                         incoming().keys().hasAll(['userId', 'type', 'amount', 'note', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'type', 'amount', 'orderId', 'note', 'createdAt']) &&
+                         (
+                           isStaff() ||
+                           (request.auth.uid == userId && incoming().type == 'debit')
+                         );
+
+        allow update, delete: if false;
+      }
+    }
+
+    // Customer orders (strict owner isolation + admin/staff fulfillment & returns)
+    match /orders/{orderId} {
+      allow get: if isSignedIn() &&
+                    isValidId(orderId) &&
+                    (existing().userId == request.auth.uid || isStaff());
+
+      allow list: if isSignedIn() &&
+                     (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'Placed' &&
+                       incoming().stockDeducted == false &&
+                       incoming().refundedToWallet == false &&
+                       (!(incoming().paymentMethod in ['cash_delivery', 'cash_pickup']) ||
+                        (incoming().paid == false && incoming().paymentStatus == 'pending')) &&
+                       incoming().keys().hasAll(['userId', 'customerEmail', 'customerName', 'phone', 'fulfillmentType', 'address', 'paymentMethod', 'paymentStatus', 'paid', 'stockDeducted', 'refundedToWallet', 'status', 'subtotal', 'couponDiscount', 'walletUsed', 'total', 'items', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'customerEmail', 'customerName', 'phone', 'fulfillmentType', 'address', 'pickupSlot', 'paymentMethod', 'paymentStatus', 'upiVpa', 'upiTxnRef', 'cashCollectedNote', 'couponCode', 'returnReason', 'paid', 'stockDeducted', 'refundedToWallet', 'status', 'subtotal', 'couponDiscount', 'walletUsed', 'total', 'items', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().subtotal == existing().subtotal &&
+                       incoming().couponDiscount == existing().couponDiscount &&
+                       incoming().walletUsed == existing().walletUsed &&
+                       incoming().total == existing().total &&
+                       incoming().items == existing().items &&
+                       incoming().paymentMethod == existing().paymentMethod &&
+                       (
+                         (isStaff() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paid', 'paymentStatus', 'stockDeducted', 'cashCollectedNote', 'upiTxnRef', 'refundedToWallet', 'returnReason', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status in ['Placed', 'Packed', 'Shipped'] &&
+                          !existing().paid &&
+                          incoming().paid == false &&
+                          incoming().paymentStatus in ['pending', 'verification_pending'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['upiVpa', 'upiTxnRef', 'paymentStatus', 'updatedAt'])) ||
+                         (existing().userId == request.auth.uid &&
+                          existing().status == 'Delivered' &&
+                          incoming().status == 'Return Requested' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'returnReason', 'updatedAt']))
+                       );
+
+      allow delete: if false;
+    }
+
+    // Workshop staff access roster
+    match /staff/{staffUid} {
+      allow get: if isSignedIn() && isValidId(staffUid) && (request.auth.uid == staffUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(staffUid) &&
+                       isValidStaffMember(incoming()) &&
+                       incoming().keys().hasAll(['email', 'name', 'role', 'createdAt']) &&
+                       incoming().keys().hasOnly(['email', 'name', 'role', 'createdAt']);
+      allow update: if isAdmin() &&
+                       isValidId(staffUid) &&
+                       isValidStaffMember(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'name', 'role']);
+      allow delete: if isAdmin() && isValidId(staffUid);
+    }
+  }
+}

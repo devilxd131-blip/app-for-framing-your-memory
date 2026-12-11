@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Frame Your Memory</string>
+    <string name="brand_full_title">Frame Your Memory</string>
+    <string name="brand_tagline">Handcrafted gallery frames, bespoke previews, and effortless UPI or cash checkout.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Log out</string>
+    <string name="tab_shop">Shop</string>
+    <string name="tab_cart">Cart</string>
+    <string name="tab_orders">Orders</string>
+    <string name="tab_workers">Studio</string>
+    <string name="search_frames_hint">Search frames, sizes, or materials</string>
+    <string name="customizer_title">Frame Studio</string>
+    <string name="customizer_drag_hint">Drag anywhere on the frame to tilt &amp; inspect in 3D</string>
+    <string name="choose_photo">Choose Your Photo</string>
+    <string name="change_photo">Change Photo</string>
+    <string name="add_to_cart">Add to Cart</string>
+    <string name="empty_cart_message">Your cart is empty. Customize a frame from the shop to get started.</string>
+    <string name="empty_orders_message">No orders yet. Your framed memories will appear here once placed.</string>
+    <string name="merchant_upi_id">framememory@okicici</string>
+    <string name="merchant_upi_name">Frame Your Memory Studio</string>
+</resources>

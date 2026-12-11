@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "Product": {
+      "title": "FrameProduct",
+      "description": "A customizable photo frame design available in the Frame Your Memory storefront.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "size": { "type": "string" },
+        "material": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "price": { "type": "number" },
+        "stock": { "type": "integer" },
+        "description": { "type": "string" },
+        "styleTag": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "size", "material", "colorHex", "price", "stock", "description", "styleTag", "createdAt", "updatedAt"]
+    },
+    "StudioPricingConfig": {
+      "title": "StudioPricingConfig",
+      "description": "Dynamic workshop pricing for lamination finishes and backing boards.",
+      "type": "object",
+      "properties": {
+        "resinPrice": { "type": "number" },
+        "mattePrice": { "type": "number" },
+        "glossyPrice": { "type": "number" },
+        "sparklePrice": { "type": "number" },
+        "mdfBoardPrice": { "type": "number" },
+        "particleBoardPrice": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["resinPrice", "mattePrice", "glossyPrice", "sparklePrice", "mdfBoardPrice", "particleBoardPrice", "updatedAt"]
+    },
+    "Coupon": {
+      "title": "FrameCoupon",
+      "description": "Promotional discount coupon supporting flat or percentage discounts and size targeting.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "description": { "type": "string" },
+        "discountType": { "type": "string", "enum": ["flat", "percent"] },
+        "discountValue": { "type": "number" },
+        "applicableSize": { "type": "string" },
+        "minOrder": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "description", "discountType", "discountValue", "applicableSize", "minOrder", "active", "createdAt", "updatedAt"]
+    },
+    "Wallet": {
+      "title": "UserWallet",
+      "description": "Customer store wallet holding return refunds and credits.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "balance": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "balance", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Append-only wallet ledger entry for refunds, credits, or order debits.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["refund", "credit", "debit"] },
+        "amount": { "type": "number" },
+        "orderId": { "type": "string" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "note", "createdAt"]
+    },
+    "Order": {
+      "title": "FrameOrder",
+      "description": "A customer photo frame order supporting UPI, Cash, Wallet, Coupons, and Returns.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "customerName": { "type": "string" },
+        "phone": { "type": "string" },
+        "fulfillmentType": { "type": "string", "enum": ["delivery", "pickup"] },
+        "address": { "type": "string" },
+        "pickupSlot": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["upi_qr", "upi_vpa", "upi_app", "cash_delivery", "cash_pickup", "wallet"] },
+        "paymentStatus": { "type": "string", "enum": ["pending", "verification_pending", "paid"] },
+        "upiVpa": { "type": "string" },
+        "upiTxnRef": { "type": "string" },
+        "cashCollectedNote": { "type": "string" },
+        "paid": { "type": "boolean" },
+        "stockDeducted": { "type": "boolean" },
+        "refundedToWallet": { "type": "boolean" },
+        "returnReason": { "type": "string" },
+        "status": { "type": "string", "enum": ["Placed", "Packed", "Shipped", "Delivered", "Return Requested", "Returned"] },
+        "subtotal": { "type": "number" },
+        "couponCode": { "type": "string" },
+        "couponDiscount": { "type": "number" },
+        "walletUsed": { "type": "number" },
+        "total": { "type": "number" },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "customerEmail", "customerName", "phone", "fulfillmentType", "address", "paymentMethod", "paymentStatus", "paid", "stockDeducted", "refundedToWallet", "status", "subtotal", "couponDiscount", "walletUsed", "total", "items", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Authorized staff account record for workshop operations.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["staff", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Storefront catalog of frame designs and stock levels."
+    },
+    "/studio_config/{configId}": {
+      "schema": { "$ref": "#/entities/StudioPricingConfig" },
+      "description": "Workshop lamination and board pricing configuration."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Promotional and size-targeted discount coupons."
+    },
+    "/wallets/{userId}": {
+      "schema": { "$ref": "#/entities/Wallet" },
+      "description": "Customer store wallet balances."
+    },
+    "/wallets/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Customer wallet ledger transactions."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer customized frame orders, payments, and return status."
+    },
+    "/staff/{staffUid}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Workshop staff membership records."
+    }
+  }
+}
