@@ -363,36 +363,35 @@ private fun FrameProductCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = FormatUtils.formatInr(product.price),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            Text(
+                text = FormatUtils.formatInr(product.price),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
 
-                Button(
-                    onClick = onCustomize,
-                    enabled = !outOfStock,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GalleryBlue),
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier.testTag("customize_button_${product.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Tune,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (outOfStock) "Sold Out" else "Customize",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = onCustomize,
+                enabled = !outOfStock,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GalleryBlue),
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("customize_button_${product.id}")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (outOfStock) "Sold Out" else "Customize",
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1
+                )
             }
         }
     }

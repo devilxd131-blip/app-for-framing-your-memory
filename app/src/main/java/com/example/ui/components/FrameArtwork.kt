@@ -89,6 +89,14 @@ fun Interactive3DFramePreview(
     var targetRotY by remember { mutableFloatStateOf(0f) }
     var targetRotX by remember { mutableFloatStateOf(0f) }
 
+    androidx.compose.runtime.LaunchedEffect(is3DView) {
+        if (is3DView) {
+            hasInteracted = false
+            targetRotY = 0f
+            targetRotX = 0f
+        }
+    }
+
     val infiniteTransition = rememberInfiniteTransition(label = "idle_sway")
     val idleSwayY by infiniteTransition.animateFloat(
         initialValue = -11f,

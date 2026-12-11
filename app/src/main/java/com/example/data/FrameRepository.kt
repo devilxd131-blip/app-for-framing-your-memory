@@ -304,14 +304,21 @@ class FrameRepository(
         val docPath = "coupons/$couponCode"
         return try {
             requireUserId()
-            db.collection("coupons").document(couponCode)
-                .update(
+            val ref = db.collection("coupons").document(couponCode)
+            val snap = ref.get().await()
+            if (snap.exists()) {
+                ref.update(
                     mapOf(
                         "active" to active,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
-                )
-                .await()
+                ).await()
+            } else {
+                val starter = FrameStudioOptions.starterCoupons.firstOrNull {
+                    it.code.equals(couponCode, ignoreCase = true)
+                } ?: throw IllegalStateException("Coupon $couponCode not found.")
+                ref.set(starter.copy(active = active).toCreateMap()).await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -384,14 +391,20 @@ class FrameRepository(
             requireUserId()
             require(productId.isNotBlank()) { "Product ID must not be blank." }
             val clamped = newStock.coerceIn(0L, 100_000L)
-            db.collection("products").document(productId)
-                .update(
+            val ref = db.collection("products").document(productId)
+            val snap = ref.get().await()
+            if (snap.exists()) {
+                ref.update(
                     mapOf(
                         "stock" to clamped,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
-                )
-                .await()
+                ).await()
+            } else {
+                val starter = FrameStudioOptions.starterCatalog.firstOrNull { it.id == productId }
+                    ?: throw IllegalStateException("Frame design $productId not found.")
+                ref.set(starter.copy(stock = clamped).toCreateMap()).await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -441,8 +454,9 @@ class FrameRepository(
                 db.runTransaction { tx ->
                     val walletSnap = tx.get(walletRef)
                     val currentBalance = walletSnap.getDouble("balance") ?: 0.0
-                    check(currentBalance >= order.walletUsed) { "Insufficient wallet balance." }
-                    val newBalance = (currentBalance - order.walletUsed).coerceAtLeast(0.0)
+                    check(currentBalance + 0.01 >= order.walletUsed) { "Insufficient wallet balance." }
+                    val actualDebit = minOf(order.walletUsed, currentBalance).coerceAtLeast(0.0)
+                    val newBalance = kotlin.math.round((currentBalance - actualDebit).coerceAtLeast(0.0) * 100.0) / 100.0
                     tx.update(
                         walletRef,
                         mapOf(
@@ -450,18 +464,20 @@ class FrameRepository(
                             "updatedAt" to FieldValue.serverTimestamp()
                         )
                     )
-                    tx.set(
-                        txRef,
-                        mapOf(
-                            "userId" to uid,
-                            "type" to "debit",
-                            "amount" to order.walletUsed,
-                            "orderId" to orderRef.id,
-                            "note" to "Applied to Order #${orderRef.id.take(6).uppercase()}",
-                            "createdAt" to FieldValue.serverTimestamp()
+                    if (actualDebit > 0.0) {
+                        tx.set(
+                            txRef,
+                            mapOf(
+                                "userId" to uid,
+                                "type" to "debit",
+                                "amount" to actualDebit,
+                                "orderId" to orderRef.id,
+                                "note" to "Applied to Order #${orderRef.id.take(6).uppercase()}",
+                                "createdAt" to FieldValue.serverTimestamp()
+                            )
                         )
-                    )
-                    tx.set(orderRef, prepared.toCreateMap())
+                    }
+                    tx.set(orderRef, prepared.copy(walletUsed = actualDebit).toCreateMap())
                 }.await()
             } else {
                 orderRef.set(prepared.toCreateMap()).await()
@@ -529,7 +545,12 @@ class FrameRepository(
         return try {
             requireUserId()
             require(order.id.isNotBlank() && order.userId.isNotBlank()) { "Invalid order for refund." }
-            val refundAmount = (order.total + order.walletUsed).coerceAtLeast(order.walletUsed)
+            val rawRefund = if (order.paid) {
+                order.total + order.walletUsed
+            } else {
+                order.walletUsed
+            }
+            val refundAmount = kotlin.math.round(rawRefund.coerceAtLeast(0.0) * 100.0) / 100.0
             val orderRef = db.collection("orders").document(order.id)
             val walletRef = db.collection("wallets").document(order.userId)
             val txRef = walletRef.collection("transactions").document()
@@ -539,46 +560,48 @@ class FrameRepository(
                 val alreadyRefunded = freshOrder.getBoolean("refundedToWallet") ?: false
                 check(!alreadyRefunded) { "This order has already been refunded to wallet." }
 
-                val walletSnap = tx.get(walletRef)
-                val currentBalance = walletSnap.getDouble("balance") ?: 0.0
-                val updatedBalance = currentBalance + refundAmount
+                if (refundAmount > 0.0) {
+                    val walletSnap = tx.get(walletRef)
+                    val currentBalance = walletSnap.getDouble("balance") ?: 0.0
+                    val updatedBalance = kotlin.math.round((currentBalance + refundAmount) * 100.0) / 100.0
 
-                if (walletSnap.exists()) {
-                    tx.update(
-                        walletRef,
-                        mapOf(
-                            "balance" to updatedBalance,
-                            "updatedAt" to FieldValue.serverTimestamp()
+                    if (walletSnap.exists()) {
+                        tx.update(
+                            walletRef,
+                            mapOf(
+                                "balance" to updatedBalance,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
                         )
-                    )
-                } else {
+                    } else {
+                        tx.set(
+                            walletRef,
+                            mapOf(
+                                "userId" to order.userId,
+                                "balance" to updatedBalance,
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+
                     tx.set(
-                        walletRef,
+                        txRef,
                         mapOf(
                             "userId" to order.userId,
-                            "balance" to updatedBalance,
-                            "updatedAt" to FieldValue.serverTimestamp()
+                            "type" to "refund",
+                            "amount" to refundAmount,
+                            "orderId" to order.id,
+                            "note" to "Return refund for Order #${order.id.take(6).uppercase()}",
+                            "createdAt" to FieldValue.serverTimestamp()
                         )
                     )
                 }
-
-                tx.set(
-                    txRef,
-                    mapOf(
-                        "userId" to order.userId,
-                        "type" to "refund",
-                        "amount" to refundAmount,
-                        "orderId" to order.id,
-                        "note" to "Return refund for Order #${order.id.take(6).uppercase()}",
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
-                )
 
                 tx.update(
                     orderRef,
                     mapOf(
                         "status" to "Returned",
-                        "refundedToWallet" to true,
+                        "refundedToWallet" to (refundAmount > 0.0),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 )

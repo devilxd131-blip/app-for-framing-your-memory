@@ -287,8 +287,11 @@ class FrameStoreViewModel(
                     photoPreviewBase64 = item.photoPreviewBase64
                 )
             }
-            val subtotal = currentCart.sumOf { it.lineTotal }
-            val netPayable = (subtotal - couponDiscount - walletUsed).coerceAtLeast(0.0)
+            val subtotal = kotlin.math.round(currentCart.sumOf { it.lineTotal } * 100.0) / 100.0
+            val roundedCoupon = kotlin.math.round(couponDiscount.coerceIn(0.0, subtotal) * 100.0) / 100.0
+            val afterCoupon = (subtotal - roundedCoupon).coerceAtLeast(0.0)
+            val roundedWallet = kotlin.math.round(walletUsed.coerceIn(0.0, afterCoupon) * 100.0) / 100.0
+            val netPayable = kotlin.math.round((afterCoupon - roundedWallet).coerceAtLeast(0.0) * 100.0) / 100.0
             val order = FrameOrder(
                 userId = currentUserId,
                 customerEmail = currentUserEmail,
@@ -307,8 +310,8 @@ class FrameStoreViewModel(
                 refundedToWallet = false,
                 status = "Placed",
                 subtotal = subtotal,
-                couponDiscount = couponDiscount,
-                walletUsed = walletUsed,
+                couponDiscount = roundedCoupon,
+                walletUsed = roundedWallet,
                 total = netPayable,
                 items = orderItems
             )

@@ -213,7 +213,7 @@ fun CartCheckoutScreen(
         UpiUtils.buildUpiPaymentUri(
             payeeVpa = merchantVpa,
             payeeName = merchantName,
-            amountInr = netPayable.coerceAtLeast(1.0),
+            amountInr = netPayable.coerceAtLeast(0.01),
             transactionNote = "Frame Your Memory Order",
             txnRefId = txnSessionId
         )
@@ -486,6 +486,12 @@ fun CartCheckoutScreen(
                                 }
                             }
                         }
+                    } else if (appliedCoupon != null && couponDiscount <= 0.0) {
+                        Text(
+                            text = "${appliedCoupon!!.code} needs min order ${FormatUtils.formatInr(appliedCoupon!!.minOrder)} (or matching size ${appliedCoupon!!.applicableSize}).",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     } else if (!couponError.isNullOrBlank()) {
                         Text(
                             text = couponError!!,
@@ -863,9 +869,13 @@ fun CartCheckoutScreen(
                                                 val intent = Intent(Intent.ACTION_VIEW, upiPaymentUri)
                                                 val resolved = intent.resolveActivity(context.packageManager)
                                                 if (resolved != null) {
-                                                    upiIntentLauncher.launch(
-                                                        Intent.createChooser(intent, "Pay ${FormatUtils.formatInr(netPayable)} with UPI")
-                                                    )
+                                                    try {
+                                                        upiIntentLauncher.launch(
+                                                            Intent.createChooser(intent, "Pay ${FormatUtils.formatInr(netPayable)} with UPI")
+                                                        )
+                                                    } catch (_: Exception) {
+                                                        validationError = "Unable to open a UPI app on this device. Switch to UPI QR Code or UPI ID (VPA) above."
+                                                    }
                                                 } else {
                                                     validationError = "No UPI app installed on this device. Switch to UPI QR Code or UPI ID (VPA) above."
                                                 }

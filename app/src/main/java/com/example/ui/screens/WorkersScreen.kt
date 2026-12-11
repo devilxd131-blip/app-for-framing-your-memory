@@ -541,6 +541,7 @@ private fun StaffOrderCard(
             }
 
             if ((order.status == "Return Requested" || order.status == "Delivered") && !order.refundedToWallet) {
+                val eligibleRefund = if (order.paid) order.total + order.walletUsed else order.walletUsed
                 OutlinedButton(
                     onClick = onApproveReturnToWallet,
                     modifier = Modifier.fillMaxWidth()
@@ -552,7 +553,11 @@ private fun StaffOrderCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Approve Return & Refund ${FormatUtils.formatInr(order.total + order.walletUsed)} to Wallet"
+                        text = if (eligibleRefund > 0.0) {
+                            "Approve Return & Refund ${FormatUtils.formatInr(eligibleRefund)} to Wallet"
+                        } else {
+                            "Approve Return (No Paid Refund Due)"
+                        }
                     )
                 }
             }
@@ -591,6 +596,7 @@ private fun StaffStockTab(
     var stockText by remember { mutableStateOf("10") }
     var styleTag by remember { mutableStateOf("Classic") }
     var description by remember { mutableStateOf("") }
+    var stockFormError by remember { mutableStateOf<String?>(null) }
 
     when (productsState) {
         is UiState.Loading -> {
@@ -731,26 +737,39 @@ private fun StaffStockTab(
                                         maxLines = 3,
                                         modifier = Modifier.fillMaxWidth()
                                     )
+                                    if (!stockFormError.isNullOrBlank()) {
+                                        Text(
+                                            text = stockFormError!!,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = CrimsonError
+                                        )
+                                    }
                                     Button(
                                         onClick = {
                                             val parsedPrice = priceText.toDoubleOrNull() ?: 0.0
-                                            val parsedStock = stockText.toLongOrNull() ?: 0L
-                                            if (name.isNotBlank() && parsedPrice > 0.0) {
-                                                onAddProduct(
-                                                    name,
-                                                    size,
-                                                    material,
-                                                    colorHex,
-                                                    parsedPrice,
-                                                    parsedStock,
-                                                    description,
-                                                    styleTag,
-                                                    null
-                                                ) {
-                                                    name = ""
-                                                    priceText = ""
-                                                    description = ""
-                                                    isAdding = false
+                                            val parsedStock = stockText.toLongOrNull() ?: -1L
+                                            when {
+                                                name.trim().isEmpty() -> stockFormError = "Please enter a frame design name."
+                                                parsedPrice <= 0.0 -> stockFormError = "Please enter a valid price greater than 0."
+                                                parsedStock < 0L -> stockFormError = "Stock quantity must be 0 or more."
+                                                else -> {
+                                                    stockFormError = null
+                                                    onAddProduct(
+                                                        name,
+                                                        size,
+                                                        material,
+                                                        colorHex,
+                                                        parsedPrice,
+                                                        parsedStock,
+                                                        description,
+                                                        styleTag,
+                                                        null
+                                                    ) {
+                                                        name = ""
+                                                        priceText = ""
+                                                        description = ""
+                                                        isAdding = false
+                                                    }
                                                 }
                                             }
                                         },

@@ -281,12 +281,12 @@ fun StaffPricingTab(
                     Button(
                         onClick = {
                             val updated = StudioPricingConfig(
-                                resinPrice = resinText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: pricingConfig.resinPrice,
-                                mattePrice = matteText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: pricingConfig.mattePrice,
-                                glossyPrice = glossyText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: pricingConfig.glossyPrice,
-                                sparklePrice = sparkleText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: pricingConfig.sparklePrice,
-                                mdfBoardPrice = mdfText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: pricingConfig.mdfBoardPrice,
-                                particleBoardPrice = particleText.toDoubleOrNull()?.coerceAtLeast(0.0) ?: pricingConfig.particleBoardPrice
+                                resinPrice = (resinText.toDoubleOrNull() ?: pricingConfig.resinPrice).coerceIn(0.0, 50000.0),
+                                mattePrice = (matteText.toDoubleOrNull() ?: pricingConfig.mattePrice).coerceIn(0.0, 50000.0),
+                                glossyPrice = (glossyText.toDoubleOrNull() ?: pricingConfig.glossyPrice).coerceIn(0.0, 50000.0),
+                                sparklePrice = (sparkleText.toDoubleOrNull() ?: pricingConfig.sparklePrice).coerceIn(0.0, 50000.0),
+                                mdfBoardPrice = (mdfText.toDoubleOrNull() ?: pricingConfig.mdfBoardPrice).coerceIn(0.0, 50000.0),
+                                particleBoardPrice = (particleText.toDoubleOrNull() ?: pricingConfig.particleBoardPrice).coerceIn(0.0, 50000.0)
                             )
                             onUpdatePricing(updated)
                         },
@@ -321,6 +321,7 @@ fun StaffCouponsTab(
     var applicableSize by remember { mutableStateOf("All") }
     var minOrder by remember { mutableStateOf("500") }
     var description by remember { mutableStateOf("") }
+    var couponFormError by remember { mutableStateOf<String?>(null) }
 
     val sizeOptions = listOf("All") + FrameStudioOptions.dimensions.map { it.label }
 
@@ -425,30 +426,45 @@ fun StaffCouponsTab(
                                 modifier = Modifier.fillMaxWidth()
                             )
 
+                            if (!couponFormError.isNullOrBlank()) {
+                                Text(
+                                    text = couponFormError!!,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = CrimsonError
+                                )
+                            }
+
                             Button(
                                 onClick = {
+                                    val cleanCode = code.trim().uppercase().replace(Regex("[^A-Z0-9_\\-]"), "")
                                     val valNum = discountValue.toDoubleOrNull() ?: 0.0
                                     val minNum = minOrder.toDoubleOrNull() ?: 0.0
-                                    if (code.trim().length >= 2 && valNum > 0.0) {
-                                        onSaveCoupon(
-                                            FrameCoupon(
-                                                id = code.trim().uppercase(),
-                                                code = code.trim().uppercase(),
-                                                description = description.ifBlank {
-                                                    if (applicableSize == "All") "Discount on all frame sizes"
-                                                    else "Discount on $applicableSize frames"
-                                                },
-                                                discountType = discountType,
-                                                discountValue = valNum,
-                                                applicableSize = applicableSize,
-                                                minOrder = minNum,
-                                                active = true
-                                            )
-                                        ) {
-                                            code = ""
-                                            discountValue = ""
-                                            description = ""
-                                            showCreateForm = false
+                                    when {
+                                        cleanCode.length !in 2..24 -> couponFormError = "Code must be 2–24 letters or numbers."
+                                        valNum <= 0.0 -> couponFormError = "Discount value must be greater than 0."
+                                        discountType == "percent" && valNum > 100.0 -> couponFormError = "Percent discount cannot exceed 100%."
+                                        else -> {
+                                            couponFormError = null
+                                            onSaveCoupon(
+                                                FrameCoupon(
+                                                    id = cleanCode,
+                                                    code = cleanCode,
+                                                    description = description.ifBlank {
+                                                        if (applicableSize == "All") "Discount on all frame sizes"
+                                                        else "Discount on $applicableSize frames"
+                                                    },
+                                                    discountType = discountType,
+                                                    discountValue = valNum,
+                                                    applicableSize = applicableSize,
+                                                    minOrder = minNum.coerceAtLeast(0.0),
+                                                    active = true
+                                                )
+                                            ) {
+                                                code = ""
+                                                discountValue = ""
+                                                description = ""
+                                                showCreateForm = false
+                                            }
                                         }
                                     }
                                 },

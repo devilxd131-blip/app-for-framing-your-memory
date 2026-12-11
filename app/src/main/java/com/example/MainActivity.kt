@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -233,17 +234,20 @@ private fun FrameStoreShell(
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.brand_full_title),
                                 style = MaterialTheme.typography.titleLarge,
-                                color = WarmBrassGold
+                                color = WarmBrassGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (isStaff) {
                                 Text(
                                     text = "Studio Staff Enabled",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFFAEC0C7)
+                                    color = Color(0xFFAEC0C7),
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -312,7 +316,7 @@ private fun FrameStoreShell(
                                 contentDescription = stringResource(R.string.tab_shop)
                             )
                         },
-                        label = { Text(stringResource(R.string.tab_shop)) },
+                        label = { Text(stringResource(R.string.tab_shop), maxLines = 1, softWrap = false) },
                         modifier = Modifier.testTag("nav_tab_shop")
                     )
                     NavigationBarItem(
@@ -336,7 +340,7 @@ private fun FrameStoreShell(
                                 )
                             }
                         },
-                        label = { Text(stringResource(R.string.tab_cart)) },
+                        label = { Text(stringResource(R.string.tab_cart), maxLines = 1, softWrap = false) },
                         modifier = Modifier.testTag("nav_tab_cart")
                     )
                     NavigationBarItem(
@@ -352,7 +356,7 @@ private fun FrameStoreShell(
                                 contentDescription = "Wallet"
                             )
                         },
-                        label = { Text("Wallet") },
+                        label = { Text("Wallet", maxLines = 1, softWrap = false) },
                         modifier = Modifier.testTag("nav_tab_wallet")
                     )
                     NavigationBarItem(
@@ -368,7 +372,7 @@ private fun FrameStoreShell(
                                 contentDescription = stringResource(R.string.tab_orders)
                             )
                         },
-                        label = { Text(stringResource(R.string.tab_orders)) },
+                        label = { Text(stringResource(R.string.tab_orders), maxLines = 1, softWrap = false) },
                         modifier = Modifier.testTag("nav_tab_orders")
                     )
                     if (isStaff) {
@@ -385,7 +389,7 @@ private fun FrameStoreShell(
                                     contentDescription = stringResource(R.string.tab_workers)
                                 )
                             },
-                            label = { Text(stringResource(R.string.tab_workers)) },
+                            label = { Text(stringResource(R.string.tab_workers), maxLines = 1, softWrap = false) },
                             modifier = Modifier.testTag("nav_tab_workers")
                         )
                     }

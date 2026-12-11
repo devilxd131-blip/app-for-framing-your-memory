@@ -189,15 +189,15 @@ fun FrameCustomizerWorkspace(
     }
 
     var is3DView by remember { mutableStateOf(true) }
-    var selectedDimension by remember(product) { mutableStateOf(initialDim) }
-    var selectedThickness by remember { mutableStateOf(FrameStudioOptions.frameThicknesses[2]) } // 1 in
-    var selectedDesign by remember { mutableStateOf(FrameStudioOptions.frameDesigns[0]) }
-    var selectedMaterial by remember(product) { mutableStateOf(initialMat) }
-    var selectedBoard by remember { mutableStateOf(FrameStudioOptions.backingBoards[0]) } // MDF Board
-    var selectedLamination by remember { mutableStateOf(FrameStudioOptions.laminations[1]) } // Matte
-    var selectedMatStyle by remember { mutableStateOf(FrameStudioOptions.matStyles[0]) }
-    var pickedPhotoUri by remember { mutableStateOf<Uri?>(null) }
-    var isAdding by remember { mutableStateOf(false) }
+    var selectedDimension by remember(product.id) { mutableStateOf(initialDim) }
+    var selectedThickness by remember(product.id) { mutableStateOf(FrameStudioOptions.frameThicknesses[2]) } // 1 in
+    var selectedDesign by remember(product.id) { mutableStateOf(FrameStudioOptions.frameDesigns[0]) }
+    var selectedMaterial by remember(product.id) { mutableStateOf(initialMat) }
+    var selectedBoard by remember(product.id) { mutableStateOf(FrameStudioOptions.backingBoards[0]) } // MDF Board
+    var selectedLamination by remember(product.id) { mutableStateOf(FrameStudioOptions.laminations[1]) } // Matte
+    var selectedMatStyle by remember(product.id) { mutableStateOf(FrameStudioOptions.matStyles[0]) }
+    var pickedPhotoUri by remember(product.id) { mutableStateOf<Uri?>(null) }
+    var isAdding by remember(product.id) { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -638,6 +638,7 @@ fun FrameCustomizerWorkspace(
                             computedPrice,
                             pickedPhotoUri
                         )
+                        isAdding = false
                     },
                     enabled = canSubmit,
                     colors = ButtonDefaults.buttonColors(containerColor = GalleryBlue),
